@@ -8,11 +8,11 @@
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === "START_CLAIM") {
       account = message.account;
-      if (!running) run().catch(error => report("CLAIM_ERROR", { error: error.message }));
+      if (!running) run().catch(error => report("CLAIM_ERROR", { error: describeError(error) }));
     }
     if (message?.type === "LOGIN_WITH_EMAIL" && message.account) {
       account = message.account;
-      fillEmailLogin().catch(error => report("CLAIM_ERROR", { error: error.message }));
+      fillEmailLogin().catch(error => report("CLAIM_ERROR", { error: describeError(error) }));
     }
   });
 
@@ -189,6 +189,23 @@
         catch (e) { clearInterval(timer); reject(e); }
       }, 500);
     });
+  }
+  function describeError(error) {
+    const visibleInputs = [...document.querySelectorAll("input")].filter(visible).map(el => ({
+      id: el.id, type: el.type, name: el.name, placeholder: el.placeholder
+    }));
+    const visibleButtons = [...document.querySelectorAll("button,[role=button]")].filter(visible).map(el => ({
+      text: (el.innerText || el.getAttribute("aria-label") || "").trim().slice(0, 100),
+      disabled: !!el.disabled,
+      ariaDisabled: el.getAttribute("aria-disabled")
+    })).slice(0, 20);
+    return [
+      error?.stack || error?.message || String(error),
+      "URL: " + location.href,
+      "TITLE: " + document.title,
+      "INPUTS: " + JSON.stringify(visibleInputs),
+      "BUTTONS: " + JSON.stringify(visibleButtons)
+    ].join("\\n");
   }
   function report(type, data) { chrome.runtime.sendMessage({ type, ...data }); }
 })();

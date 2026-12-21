@@ -58,23 +58,51 @@
     return !!(accountControl && visible(accountControl));
   }
   async function openEmailLogin() {
+    const emailInput = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const passwordInput = document.querySelector('input[type="password"]');
+    if (visible(emailInput) || visible(passwordInput)) return true;
+
     const signIn = findTextButton(["sign in", "log in", "로그인"]);
     if (signIn) { signIn.click(); await sleep(1000); }
-    const emailChoice = findTextButton(["email", "continue with email", "이메일"]);
+    const currentEmail = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const currentPassword = document.querySelector('input[type="password"]');
+    if (visible(currentEmail) && visible(currentPassword)) return true;
+
+    const emailChoice = findTextButton(["continue with email", "email", "이메일"]);
     if (emailChoice) { emailChoice.click(); await sleep(700); }
-    return !!document.querySelector('input[type="email"],input[name*="email" i]');
+    return !!document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
   }
   async function fillEmailLogin() {
-    await waitFor(() => document.querySelector('input[type="email"],input[name*="email" i]'), 30000);
-    const email = document.querySelector('input[type="email"],input[name*="email" i]');
+    await waitFor(() => {
+      const email = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+      const password = document.querySelector('input[type="password"]');
+      return visible(email) && visible(password);
+    }, 30000);
+    const email = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
     const password = document.querySelector('input[type="password"]');
     if (!email || !password) throw new Error("이메일 로그인 입력란을 찾지 못했습니다.");
+
     setNativeValue(email, account.email);
     setNativeValue(password, account.password);
+    await sleep(250);
     const form = email.closest("form") || password.closest("form");
-    const submit = form?.querySelector('button[type="submit"]') || findTextButton(["sign in", "log in", "continue", "로그인"]);
-    if (submit) submit.click(); else if (form) form.requestSubmit();
-    await waitForCloudflare();
+    const submit = form?.querySelector('button[type="submit"]:not([disabled])') ||
+      findTextButton(["sign in", "log in", "continue", "로그인"]);
+    if (submit && !submit.disabled) submit.click();
+    else if (form?.requestSubmit) form.requestSubmit();
+    else throw new Error("로그인 제출 버튼을 찾지 못했습니다.");
+
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline) {
+      await waitForCloudflare();
+      const stillHasLoginForm = [...document.querySelectorAll('input[type="password"]')].some(visible);
+      const errorText = [...document.querySelectorAll('[role="alert"],[aria-live="assertive"],.text-red-500,.text-danger')]
+        .filter(visible).map(el => el.innerText || "").join(" ").trim();
+      if (errorText) throw new Error("PixAI 로그인 오류: " + errorText.slice(0, 180));
+      if (!stillHasLoginForm && !location.pathname.startsWith("/login")) return;
+      await sleep(1000);
+    }
+    throw new Error("로그인 제출 후에도 로그인 화면이 유지됩니다. PixAI의 오류 메시지를 확인해야 합니다.");
   }
   async function waitForCloudflare() {
     const deadline = Date.now() + 180000;

@@ -21,8 +21,10 @@ async function runAccounts(accounts) {
       results.push({email:account.email,...result});
     } catch(error) {
       results.push({email:account.email,ok:false,message:error.message});
+      // Stop after the first failure and keep the tab open for inspection.
+      break;
     } finally {
-      // Keep failed login tabs open so the user can inspect the actual PixAI screen.\n      // Successful tabs are closed after the result has been received.
+      // Failed tabs intentionally remain open for diagnosis.
     }
     await sleep(1500);
   }

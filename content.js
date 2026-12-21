@@ -69,7 +69,7 @@
   async function waitForCloudflare() {
     const deadline = Date.now() + 180000;
     while (Date.now() < deadline) {
-      const challenge = document.querySelector('iframe[src*="challenges.cloudflare.com"],iframe[src*="turnstile"],.cf-turnstile,[data-sitekey],#challenge-running') ||
+      const challenge = document.querySelector('iframe[src*="challenges.cloudflare.com"],iframe[src*="turnstile"],.cf-turnstile,#challenge-running') ||
         /checking your browser|verify you are human|cloudflare|잠시만 기다려/i.test(document.title + " " + (document.body?.innerText || "").slice(0, 1200));
       if (!challenge) return;
       await sleep(5000);

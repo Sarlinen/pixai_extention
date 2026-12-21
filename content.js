@@ -30,7 +30,7 @@
       await waitForCloudflare();
       await closeOverlays();
       await sleep(800);
-      if (!/\\/profile(?:\\/|$)/.test(location.pathname)) { location.href = "https://pixai.art/profile"; return; }
+      if (!/\/profile(?:\/|$)/.test(location.pathname)) { location.href = "https://pixai.art/profile"; return; }
       await waitFor(() => /\/profile/.test(location.pathname), 30000);
       await waitForCloudflare();
       await closeOverlays();

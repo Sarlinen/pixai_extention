@@ -1,0 +1,112 @@
+(() => {
+  if (globalThis.__pixaiClaimerLoaded) return;
+  globalThis.__pixaiClaimerLoaded = true;
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let account = null;
+  let running = false;
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type === "START_CLAIM") {
+      account = message.account;
+      if (!running) run().catch(error => report("CLAIM_ERROR", { error: error.message }));
+    }
+    if (message?.type === "LOGIN_WITH_EMAIL" && message.account) {
+      account = message.account;
+      fillEmailLogin().catch(error => report("CLAIM_ERROR", { error: error.message }));
+    }
+  });
+
+  async function run() {
+    running = true;
+    try {
+      await waitForCloudflare();
+      await sleep(1200);
+      if (!isLoggedIn()) {
+        const opened = await openEmailLogin();
+        if (!opened) throw new Error("이메일 로그인 화면을 찾지 못했습니다.");
+        await fillEmailLogin();
+        await waitFor(() => isLoggedIn(), 180000);
+      }
+      await waitForCloudflare();
+      await closeOverlays();
+      await sleep(800);
+      location.href = "https://pixai.art/profile";
+      await waitFor(() => /\/profile/.test(location.pathname), 30000);
+      await waitForCloudflare();
+      await closeOverlays();
+      const claimed = await claimDailyCredits();
+      report("CLAIM_RESULT", { result: { ok: claimed, message: claimed ? "청구 완료 또는 이미 청구됨" : "청구 버튼을 찾지 못함" } });
+    } finally { running = false; }
+  }
+
+  function isLoggedIn() {
+    return !!document.querySelector('a[href*="/profile"],button[aria-label*="profile" i],[data-testid*="avatar" i]');
+  }
+  async function openEmailLogin() {
+    const signIn = findTextButton(["sign in", "log in", "로그인"]);
+    if (signIn) { signIn.click(); await sleep(1000); }
+    const emailChoice = findTextButton(["email", "continue with email", "이메일"]);
+    if (emailChoice) { emailChoice.click(); await sleep(700); }
+    return !!document.querySelector('input[type="email"],input[name*="email" i]');
+  }
+  async function fillEmailLogin() {
+    await waitFor(() => document.querySelector('input[type="email"],input[name*="email" i]'), 30000);
+    const email = document.querySelector('input[type="email"],input[name*="email" i]');
+    const password = document.querySelector('input[type="password"]');
+    if (!email || !password) throw new Error("이메일 로그인 입력란을 찾지 못했습니다.");
+    setNativeValue(email, account.email);
+    setNativeValue(password, account.password);
+    const form = email.closest("form") || password.closest("form");
+    const submit = form?.querySelector('button[type="submit"]') || findTextButton(["sign in", "log in", "continue", "로그인"]);
+    if (submit) submit.click(); else if (form) form.requestSubmit();
+    await waitForCloudflare();
+  }
+  async function waitForCloudflare() {
+    const deadline = Date.now() + 180000;
+    while (Date.now() < deadline) {
+      const challenge = document.querySelector('iframe[src*="challenges.cloudflare.com"],iframe[src*="turnstile"],.cf-turnstile,[data-sitekey],#challenge-running') ||
+        /checking your browser|verify you are human|cloudflare|잠시만 기다려/i.test(document.title + " " + (document.body?.innerText || "").slice(0, 1200));
+      if (!challenge) return;
+      await sleep(5000);
+    }
+    throw new Error("CAPTCHA 대기 시간 초과");
+  }
+  async function closeOverlays() {
+    for (let pass = 0; pass < 8; pass++) {
+      const dialogs = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"]')];
+      const closeButtons = [...document.querySelectorAll('button[aria-label*="close" i],button[title*="close" i],[role="dialog"] button')];
+      let clicked = false;
+      for (const button of closeButtons) {
+        if (visible(button) && !/claim|collect|받기|청구/i.test(button.innerText || "")) { button.click(); clicked = true; await sleep(180); }
+      }
+      if (!dialogs.length && !clicked) break;
+      await sleep(250);
+    }
+  }
+  async function claimDailyCredits() {
+    const candidates = [...document.querySelectorAll("button,a,[role=button]")].filter(visible);
+    const button = candidates.find(el => /daily claim|claim|collect|받기|청구/i.test((el.innerText || el.getAttribute("aria-label") || "").trim()));
+    if (button) { button.click(); await sleep(1200); return true; }
+    return /claimed|already claimed|已领取|已領取|已领取|받았/i.test(document.body?.innerText || "");
+  }
+  function findTextButton(words) {
+    return [...document.querySelectorAll("button,a,[role=button]")].find(el => visible(el) && words.some(word => (el.innerText || "").toLowerCase().includes(word.toLowerCase())));
+  }
+  function visible(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+  function setNativeValue(el, value) {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
+    setter ? setter.call(el, value) : el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function waitFor(test, timeout) {
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const timer = setInterval(() => {
+        try { if (test()) { clearInterval(timer); resolve(true); } else if (Date.now() - start > timeout) { clearInterval(timer); reject(new Error("페이지 응답 시간 초과")); } }
+        catch (e) { clearInterval(timer); reject(e); }
+      }, 500);
+    });
+  }
+  function report(type, data) { chrome.runtime.sendMessage({ type, ...data }); }
+})();

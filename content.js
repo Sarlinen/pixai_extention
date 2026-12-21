@@ -45,7 +45,17 @@
   }
 
   function isLoggedIn() {
-    return !!document.querySelector('a[href*="/profile"],button[aria-label*="profile" i],[data-testid*="avatar" i]');
+    // A profile navigation link may be visible even while the login dialog is open.
+    // A visible credential form always means the user is not authenticated yet.
+    const emailField = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const passwordField = document.querySelector('input[type="password"]');
+    if ((emailField && visible(emailField)) || (passwordField && visible(passwordField))) return false;
+
+    // Require a user-specific account control, not just any link containing /profile.
+    const accountControl = document.querySelector(
+      'button[aria-label*="account" i],button[aria-label*="profile" i],[data-testid*="avatar" i],[data-testid*="user-menu" i],a[href^="/profile/"]'
+    );
+    return !!(accountControl && visible(accountControl));
   }
   async function openEmailLogin() {
     const signIn = findTextButton(["sign in", "log in", "로그인"]);

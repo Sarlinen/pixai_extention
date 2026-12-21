@@ -155,7 +155,7 @@
   function findTextButton(words) {
     return [...document.querySelectorAll("button,a,[role=button]")].find(el => visible(el) && words.some(word => (el.innerText || "").toLowerCase().includes(word.toLowerCase())));
   }
-  function visible(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+  function visible(el) { if (!el || typeof el.getBoundingClientRect !== "function") return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function setNativeValue(el, value) {
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
     setter ? setter.call(el, value) : el.value = value;

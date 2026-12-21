@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "PixAI Daily Credit Claimer",
+  "version": "1.0.0",
+  "description": "Claims daily PixAI credits for accounts you own.",
+  "permissions": ["storage", "tabs", "https://pixai.art/*", "https://www.pixai.art/*"],
+  "browser_action": { "default_popup": "popup.html", "default_title": "PixAI Claimer" },
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [{
+    "matches": ["https://pixai.art/*", "https://www.pixai.art/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
+}

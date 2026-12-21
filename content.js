@@ -104,13 +104,11 @@
 
     setNativeValue(email, account.email);
     setNativeValue(password, account.password);
-    await sleep(250);
-    const form = email.closest("form") || password.closest("form");
-    const submit = form?.querySelector('button[type="submit"]:not([disabled])') ||
-      findTextButton(["sign in", "log in", "continue", "로그인"]);
-    if (submit && !submit.disabled) submit.click();
-    else if (form?.requestSubmit) form.requestSubmit();
-    else throw new Error("로그인 제출 버튼을 찾지 못했습니다.");
+
+    // Do not submit until PixAI itself enables the login button.
+    const submit = await waitForEnabledLoginButton(email, password, 60000);
+    if (!submit) throw new Error("로그인 버튼이 활성화되지 않았습니다. 입력값 또는 PixAI의 추가 확인 절차를 확인해 주세요.");
+    submit.click();
 
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {

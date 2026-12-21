@@ -20,6 +20,7 @@ async function runAccounts(accounts) {
     try {
       await api.storage.local.set({ currentAccount: account.email });
       const tab = await api.tabs.create({ url: "https://pixai.art/", active: true });
+      await waitForTabReady(tab.id, 30000);
       const result = await waitForAccount(tab.id, account, 8 * 60 * 1000);
       results.push({ email: account.email, ...result });
       await api.tabs.remove(tab.id).catch(() => {});
@@ -30,6 +31,21 @@ async function runAccounts(accounts) {
   }
   await api.storage.local.remove("currentAccount");
   return { ok: true, results };
+}
+
+function waitForTabReady(tabId, timeout) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { api.tabs.onUpdated.removeListener(listener); reject(new Error("PixAI 페이지 로딩 시간 초과")); }, timeout);
+    const listener = (id, info) => {
+      if (id === tabId && info.status === "complete") {
+        clearTimeout(timer); api.tabs.onUpdated.removeListener(listener); resolve();
+      }
+    };
+    api.tabs.onUpdated.addListener(listener);
+    api.tabs.get(tabId).then(tab => {
+      if (tab.status === "complete") { clearTimeout(timer); api.tabs.onUpdated.removeListener(listener); resolve(); }
+    }).catch(error => { clearTimeout(timer); api.tabs.onUpdated.removeListener(listener); reject(error); });
+  });
 }
 
 function waitForAccount(tabId, account, timeout) {

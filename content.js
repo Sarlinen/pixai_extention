@@ -47,8 +47,8 @@
   function isLoggedIn() {
     // A profile navigation link may be visible even while the login dialog is open.
     // A visible credential form always means the user is not authenticated yet.
-    const emailField = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
-    const passwordField = document.querySelector('input[type="password"]');
+    const emailField = document.querySelector('#username,input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const passwordField = document.querySelector('#password,input[type="password"]');
     if ((emailField && visible(emailField)) || (passwordField && visible(passwordField))) return false;
 
     // Require a user-specific account control, not just any link containing /profile.
@@ -58,9 +58,9 @@
     return !!(accountControl && visible(accountControl));
   }
   async function openEmailLogin() {
-    const emailSelector = 'input[type="email"],input[name*="email" i],input[autocomplete="username"]';
+    const emailSelector = '#username,input[type="email"],input[name*="email" i],input[autocomplete="username"]';
     const emailInput = document.querySelector(emailSelector);
-    const passwordInput = document.querySelector('input[type="password"]');
+    const passwordInput = document.querySelector('#password,input[type="password"]');
     if (visible(emailInput) || visible(passwordInput)) return true;
 
     // PixAI's /ko/login page already displays the login choices.
@@ -86,7 +86,7 @@
       emailChoice.click();
       await waitFor(() => {
         const email = document.querySelector(emailSelector);
-        const password = document.querySelector('input[type="password"]');
+        const password = document.querySelector('#password,input[type="password"]');
         return visible(email) || visible(password);
       }, 15000);
     }
@@ -94,12 +94,12 @@
   }
   async function fillEmailLogin() {
     await waitFor(() => {
-      const email = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
-      const password = document.querySelector('input[type="password"]');
+      const email = document.querySelector('#username,input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+      const password = document.querySelector('#password,input[type="password"]');
       return visible(email) && visible(password);
     }, 30000);
-    const email = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
-    const password = document.querySelector('input[type="password"]');
+    const email = document.querySelector('#username,input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const password = document.querySelector('#password,input[type="password"]');
     if (!email || !password) throw new Error("이메일 로그인 입력란을 찾지 못했습니다.");
 
     setNativeValue(email, account.email);
@@ -113,7 +113,7 @@
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
       await waitForCloudflare();
-      const stillHasLoginForm = [...document.querySelectorAll('input[type="password"]')].some(visible);
+      const stillHasLoginForm = [...document.querySelectorAll('#password,input[type="password"]')].some(visible);
       const errorText = [...document.querySelectorAll('[role="alert"],[aria-live="assertive"],.text-red-500,.text-danger')]
         .filter(visible).map(el => el.innerText || "").join(" ").trim();
       if (errorText) throw new Error("PixAI 로그인 오류: " + errorText.slice(0, 180));
@@ -171,7 +171,7 @@
       const button = [...new Set(candidates)].find(el => {
         if (!visible(el)) return false;
         const label = (el.innerText || el.value || el.getAttribute("aria-label") || "").trim();
-        const isLoginAction = /sign in|log in|continue|로그인|계속/i.test(label) || el.type === "submit";
+        const isLoginAction = /계속하기|sign in|log in|continue|로그인/i.test(label) || el.type === "submit";
         return isLoginAction && !el.disabled &&
           el.getAttribute("aria-disabled") !== "true" &&
           !el.hasAttribute("disabled");

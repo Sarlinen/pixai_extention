@@ -25,7 +25,7 @@
         const opened = await openEmailLogin();
         if (!opened) throw new Error("이메일 로그인 화면을 찾지 못했습니다.");
         await fillEmailLogin();
-        await waitFor(() => isLoggedIn(), 180000);
+        await waitFor(() => isLoggedIn() || (!isLoginPage() && !hasVisibleCredentialForm()), 180000);
       }
       await waitForCloudflare();
       await closeOverlays();
@@ -44,6 +44,12 @@
     } finally { running = false; }
   }
 
+  function isLoginPage() {
+    return /\/(?:[a-z]{2}\/)?login(?:\/|$)/i.test(location.pathname);
+  }
+  function hasVisibleCredentialForm() {
+    return [...document.querySelectorAll('#username,input[type="email"],input[name*="email" i],input[autocomplete="username"],#password,input[type="password"]')].some(visible);
+  }
   function isLoggedIn() {
     // A profile navigation link may be visible even while the login dialog is open.
     // A visible credential form always means the user is not authenticated yet.
@@ -117,7 +123,7 @@
       const errorText = [...document.querySelectorAll('[role="alert"],[aria-live="assertive"],.text-red-500,.text-danger')]
         .filter(visible).map(el => el.innerText || "").join(" ").trim();
       if (errorText) throw new Error("PixAI 로그인 오류: " + errorText.slice(0, 180));
-      if (!stillHasLoginForm && !location.pathname.startsWith("/login")) return;
+      if (!stillHasLoginForm && (!isLoginPage() || isLoggedIn())) return;
       await sleep(1000);
     }
     throw new Error("로그인 제출 후에도 로그인 화면이 유지됩니다. PixAI의 오류 메시지를 확인해야 합니다.");

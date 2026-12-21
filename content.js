@@ -162,22 +162,28 @@
   }
   async function waitForEnabledLoginButton(email, password, timeout) {
     const form = email.closest("form") || password.closest("form");
+    if (!form) throw new Error("로그인 입력란을 포함한 form을 찾지 못했습니다.");
     const deadline = Date.now() + timeout;
+    let enabledSince = 0;
     while (Date.now() < deadline) {
-      const candidates = [
-        ...(form ? form.querySelectorAll('button[type="submit"],input[type="submit"]') : []),
-        ...document.querySelectorAll("button,a,[role=button]")
-      ];
-      const button = [...new Set(candidates)].find(el => {
+      const valuesReady =
+        String(email.value || "").trim() === String(account.email || "").trim() &&
+        String(password.value || "").length > 0;
+      const button = [...form.querySelectorAll('button[type="submit"],input[type="submit"],button')].find(el => {
         if (!visible(el)) return false;
         const label = (el.innerText || el.value || el.getAttribute("aria-label") || "").trim();
-        const isLoginAction = /계속하기|sign in|log in|continue|로그인/i.test(label) || el.type === "submit";
-        return isLoginAction && !el.disabled &&
-          el.getAttribute("aria-disabled") !== "true" &&
-          !el.hasAttribute("disabled");
+        return /^(계속하기|continue)$/i.test(label) &&
+          !el.disabled &&
+          !el.hasAttribute("disabled") &&
+          el.getAttribute("aria-disabled") !== "true";
       });
-      if (button) return button;
-      await sleep(500);
+      if (valuesReady && button) {
+        if (!enabledSince) enabledSince = Date.now();
+        if (Date.now() - enabledSince >= 1500) return button;
+      } else {
+        enabledSince = 0;
+      }
+      await sleep(250);
     }
     return null;
   }

@@ -19,6 +19,8 @@ async function runAccounts(accounts) {
       tabId=tab.id;
       const result=await waitForAccount(tabId,account,480000);
       results.push({email:account.email,...result});
+      await api.tabs.remove(tabId).catch(()=>{});
+      tabId=null;
     } catch(error) {
       results.push({email:account.email,ok:false,message:error.message});
       // Stop after the first failure and keep the tab open for inspection.

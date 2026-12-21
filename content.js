@@ -34,6 +34,11 @@
       await waitFor(() => /\/profile/.test(location.pathname), 30000);
       await waitForCloudflare();
       await closeOverlays();
+      const credits = findTextButton(["credits", "credit", "크레딧"]);
+      if (credits && !/credits?/i.test(location.pathname)) {
+        credits.click();
+        await sleep(900);
+      }
       const claimed = await claimDailyCredits();
       report("CLAIM_RESULT", { result: { ok: claimed, message: claimed ? "청구 완료 또는 이미 청구됨" : "청구 버튼을 찾지 못함" } });
     } finally { running = false; }
@@ -74,7 +79,7 @@
   async function closeOverlays() {
     for (let pass = 0; pass < 8; pass++) {
       const dialogs = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"]')];
-      const closeButtons = [...document.querySelectorAll('button[aria-label*="close" i],button[title*="close" i],[role="dialog"] button')];
+      const closeButtons = [...document.querySelectorAll('button[aria-label*="close" i],button[title*="close" i],button[aria-label*="닫기"]')];
       let clicked = false;
       for (const button of closeButtons) {
         if (visible(button) && !/claim|collect|받기|청구/i.test(button.innerText || "")) { button.click(); clicked = true; await sleep(180); }
@@ -85,7 +90,7 @@
   }
   async function claimDailyCredits() {
     const candidates = [...document.querySelectorAll("button,a,[role=button]")].filter(visible);
-    const button = candidates.find(el => /daily claim|claim|collect|받기|청구/i.test((el.innerText || el.getAttribute("aria-label") || "").trim()));
+    const button = candidates.find(el => /daily claim|claim daily credits|받기|청구/i.test((el.innerText || el.getAttribute("aria-label") || "").trim()));
     if (button) { button.click(); await sleep(1200); return true; }
     return /claimed|already claimed|已领取|已領取|已领取|받았/i.test(document.body?.innerText || "");
   }

@@ -58,19 +58,39 @@
     return !!(accountControl && visible(accountControl));
   }
   async function openEmailLogin() {
-    const emailInput = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    const emailSelector = 'input[type="email"],input[name*="email" i],input[autocomplete="username"]';
+    const emailInput = document.querySelector(emailSelector);
     const passwordInput = document.querySelector('input[type="password"]');
     if (visible(emailInput) || visible(passwordInput)) return true;
 
-    const signIn = findTextButton(["sign in", "log in", "로그인"]);
-    if (signIn) { signIn.click(); await sleep(1000); }
-    const currentEmail = document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
-    const currentPassword = document.querySelector('input[type="password"]');
-    if (visible(currentEmail) && visible(currentPassword)) return true;
+    // PixAI's /ko/login page already displays the login choices.
+    // Select the email option first; clicking a generic "로그인" button here can leave/reopen the page.
+    let emailChoice = [...document.querySelectorAll("button,a,[role=button]")].find(el =>
+      visible(el) && /이메일로 계속하기|continue with email/i.test((el.innerText || el.getAttribute("aria-label") || "").trim())
+    );
+    if (!emailChoice) {
+      emailChoice = [...document.querySelectorAll("button,a,[role=button]")].find(el =>
+        visible(el) && /email|이메일/i.test((el.innerText || el.getAttribute("aria-label") || "").trim())
+      );
+    }
 
-    const emailChoice = findTextButton(["continue with email", "email", "이메일"]);
-    if (emailChoice) { emailChoice.click(); await sleep(700); }
-    return !!document.querySelector('input[type="email"],input[name*="email" i],input[autocomplete="username"]');
+    if (!emailChoice && !/\/login(?:\/|$)/i.test(location.pathname)) {
+      const signIn = findTextButton(["sign in", "log in", "로그인"]);
+      if (signIn) { signIn.click(); await sleep(1000); }
+      emailChoice = [...document.querySelectorAll("button,a,[role=button]")].find(el =>
+        visible(el) && /이메일로 계속하기|continue with email|email|이메일/i.test((el.innerText || el.getAttribute("aria-label") || "").trim())
+      );
+    }
+
+    if (emailChoice) {
+      emailChoice.click();
+      await waitFor(() => {
+        const email = document.querySelector(emailSelector);
+        const password = document.querySelector('input[type="password"]');
+        return visible(email) || visible(password);
+      }, 15000);
+    }
+    return !!document.querySelector(emailSelector);
   }
   async function fillEmailLogin() {
     await waitFor(() => {

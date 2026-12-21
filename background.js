@@ -22,7 +22,7 @@ async function runAccounts(accounts) {
     } catch(error) {
       results.push({email:account.email,ok:false,message:error.message});
     } finally {
-      if(tabId!==null) await api.tabs.remove(tabId).catch(()=>{});
+      // Keep failed login tabs open so the user can inspect the actual PixAI screen.\n      // Successful tabs are closed after the result has been received.
     }
     await sleep(1500);
   }

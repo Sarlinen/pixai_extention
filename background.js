@@ -15,7 +15,7 @@ async function runAccounts(accounts) {
   for (const account of accounts) {
     let tabId=null;
     try {
-      const tab=await api.tabs.create({url:"https://pixai.art/login",active:true});
+      const tab=await api.tabs.create({url:"https://pixai.art/ko/login",active:true});
       tabId=tab.id;
       const result=await waitForAccount(tabId,account,480000);
       results.push({email:account.email,...result});

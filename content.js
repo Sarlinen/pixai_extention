@@ -160,6 +160,27 @@
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  async function waitForEnabledLoginButton(email, password, timeout) {
+    const form = email.closest("form") || password.closest("form");
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      const candidates = [
+        ...(form ? form.querySelectorAll('button[type="submit"],input[type="submit"]') : []),
+        ...document.querySelectorAll("button,a,[role=button]")
+      ];
+      const button = [...new Set(candidates)].find(el => {
+        if (!visible(el)) return false;
+        const label = (el.innerText || el.value || el.getAttribute("aria-label") || "").trim();
+        const isLoginAction = /sign in|log in|continue|로그인|계속/i.test(label) || el.type === "submit";
+        return isLoginAction && !el.disabled &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          !el.hasAttribute("disabled");
+      });
+      if (button) return button;
+      await sleep(500);
+    }
+    return null;
+  }
   function waitFor(test, timeout) {
     return new Promise((resolve, reject) => {
       const start = Date.now();
